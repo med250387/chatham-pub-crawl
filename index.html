@@ -24,8 +24,8 @@
     </script>
     <!-- FontAwesome for icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Google Fonts Inter & Pacifico for Word Art -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400,600,700;900&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+    <!-- Google Fonts Inter & Mountains of Christmas for Word Art -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
     <style>
         body {
             font-family: 'Inter', sans-serif;
@@ -262,10 +262,16 @@
 
         <!-- Footer Branding & Share Link & Admin Toggle -->
         <footer class="text-center pt-2 pb-8 space-y-3">
-            <button onclick="shareCrawlLink()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold py-3 px-4 rounded-xl text-xs transition shadow flex items-center justify-center space-x-2">
-                <i class="fa-solid fa-share-nodes text-amber-400"></i>
-                <span>Share Live Crawl Link</span>
-            </button>
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="shareCrawlLink()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold py-3 px-3 rounded-xl text-xs transition shadow flex items-center justify-center space-x-1.5">
+                    <i class="fa-solid fa-share-nodes text-amber-400"></i>
+                    <span>Share Link</span>
+                </button>
+                <button onclick="exportCrawlReport()" class="bg-red-900/80 hover:bg-red-800 text-amber-200 border border-red-700/60 font-bold py-3 px-3 rounded-xl text-xs transition shadow flex items-center justify-center space-x-1.5">
+                    <i class="fa-solid fa-file-export text-amber-400"></i>
+                    <span>Export Report</span>
+                </button>
+            </div>
             <div class="flex items-center justify-center space-x-4 pt-1">
                 <button onclick="openAdminModal()" class="text-xs text-emerald-400 hover:text-emerald-300 font-bold transition flex items-center space-x-1 bg-slate-900 border border-emerald-900/50 px-3 py-2 rounded-xl">
                     <i class="fa-solid fa-shield-halved"></i>
@@ -345,6 +351,7 @@
 
         let state = {
             completed: Array(12).fill(false),
+            drinkLogs: Array(12).fill(''),
             isAdmin: false
         };
 
@@ -410,6 +417,84 @@
             } else {
                 prompt("Copy your live crawl link:", url);
             }
+        };
+
+        window.exportCrawlReport = function() {
+            const completedCount = state.completed.filter(Boolean).length;
+            const dateStr = new Date().toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            
+            let rowsHtml = '';
+            pubsData.forEach((pub, idx) => {
+                const statusBadge = state.completed[idx] 
+                    ? '<span style="color: #065f46; font-weight: bold;">&#10003; CONQUERED</span>' 
+                    : '<span style="color: #9ca3af;">Skipped / Pending</span>';
+                const drinksText = state.drinkLogs[idx] ? escapeHTML(state.drinkLogs[idx]) : '<em>No drinks logged</em>';
+                
+                rowsHtml += `
+                    <tr style="border-bottom: 1px solid #e5e7eb;">
+                        <td style="padding: 10px; font-weight: bold;">#${pub.id}</td>
+                        <td style="padding: 10px;">
+                            <strong>${escapeHTML(pub.name)}</strong><br>
+                            <span style="font-size: 11px; color: #6b7280;">${escapeHTML(pub.address)}</span>
+                        </td>
+                        <td style="padding: 10px;">${statusBadge}</td>
+                        <td style="padding: 10px;">${drinksText}</td>
+                    </tr>
+                `;
+            });
+
+            const docContent = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head>
+                    <meta charset="utf-8">
+                    <title>12 Pubs of Carnage Christmas - Official Crawl Report</title>
+                    <style>
+                        body { font-family: Arial, sans-serif; color: #111827; padding: 20px; }
+                        .header { background-color: #991b1b; color: #ffffff; padding: 20px; border-radius: 8px; text-align: center; }
+                        .summary { background-color: #fef3c7; border: 1px solid #f59e0b; padding: 15px; margin: 20px 0; border-radius: 6px; font-size: 16px; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; }
+                        th { background-color: #1f2937; color: #ffffff; text-align: left; padding: 10px; }
+                    </style>
+                </head>
+                <body>
+                    <div class="header">
+                        <h1 style="margin:0;">12 PUBS OF CARNAGE CHRISTMAS</h1>
+                        <p style="margin:5px 0 0 0; font-size: 13px;">Official Post-Crawl Summary &amp; Drink Log &bull; ${dateStr}</p>
+                    </div>
+                    <div class="summary">
+                        <strong>Final Score:</strong> ${completedCount} out of 12 Pubs Conquered!
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width: 8%;">Stop</th>
+                                <th style="width: 35%;">Venue</th>
+                                <th style="width: 20%;">Status</th>
+                                <th style="width: 37%;">Drinks Logged</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                        </tbody>
+                    </table>
+                    <p style="margin-top: 25px; font-size: 11px; color: #6b7280; text-align: center;">
+                        Generated automatically by D.R.A.F.T. Pub Crawl Architect
+                    </p>
+                </body>
+                </html>
+            `;
+
+            const blob = new Blob(['\ufeff', docContent], { type: 'application/msword' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `12-Pubs-Carnage-Report-${new Date().toISOString().slice(0, 10)}.doc`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            openModal('Report Downloaded! 📄', 'Your official Word/Document crawl summary (including conquered stops and logged drinks) has been saved to your device!', 'fa-solid fa-file-word text-amber-400');
         };
 
         // Render functions
@@ -487,38 +572,86 @@
             pubsData.forEach((pub, idx) => {
                 const isCompleted = state.completed[idx];
                 const isActive = idx === activeIdx && completedCount < 12;
+                const currentLog = state.drinkLogs[idx] || '';
 
                 let cardBorder = 'border-slate-800 bg-slate-900/80';
                 if (isActive) cardBorder = 'border-red-600/80 bg-slate-900 shadow-md shadow-red-950/30';
-                if (isCompleted) cardBorder = 'border-emerald-900/40 bg-emerald-950/10 opacity-75';
+                if (isCompleted) cardBorder = 'border-emerald-900/40 bg-emerald-950/10 opacity-90';
 
                 const itemEl = document.createElement('div');
-                itemEl.className = `border rounded-xl p-3 flex items-center justify-between transition ${cardBorder}`;
-                itemEl.innerHTML = `
-                    <div class="flex items-center space-x-3 overflow-hidden pr-2">
-                        <div class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${isCompleted ? 'bg-emerald-900 text-emerald-200' : isActive ? 'bg-red-700 text-amber-300' : 'bg-slate-800 text-slate-400'}">
-                            ${isCompleted ? '✓' : pub.id}
-                        </div>
-                        <div class="truncate">
-                            <h4 class="text-xs font-bold text-white truncate flex items-center space-x-1.5">
-                                <span>${pub.name}</span>
-                                ${isActive ? '<span class="bg-red-900 text-red-200 text-[9px] px-1.5 py-0.5 rounded uppercase">Current</span>' : ''}
-                            </h4>
-                            <p class="text-[10px] text-slate-400 truncate">${pub.address}</p>
-                        </div>
+                itemEl.className = `border rounded-xl p-3 space-y-2.5 transition ${cardBorder}`;
+                
+                // Public drink log display badge if drinks have been logged
+                const drinkDisplayHtml = currentLog ? `
+                    <div class="bg-amber-950/40 border border-amber-700/40 rounded-lg px-2.5 py-1.5 text-[11px] text-amber-200 flex items-start space-x-1.5">
+                        <i class="fa-solid fa-beer-mug-empty text-amber-400 mt-0.5 shrink-0"></i>
+                        <span><strong class="text-amber-400">Drinks Logged:</strong> ${escapeHTML(currentLog)}</span>
                     </div>
-                    <div class="flex items-center space-x-2 shrink-0">
-                        <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pub.name + ' ' + pub.address)}" target="_blank" class="p-2 bg-slate-800 hover:bg-slate-700 text-blue-400 rounded-lg text-xs" title="Directions">
-                            <i class="fa-solid fa-diamond-turn-right"></i>
-                        </a>
-                        <button onclick="togglePub(${idx})" class="w-8 h-8 rounded-lg flex items-center justify-center border transition ${isCompleted ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-slate-800 border-slate-700 text-slate-500 hover:text-white'}">
-                            <i class="fa-solid fa-check text-xs"></i>
+                ` : '';
+
+                // Admin-only drink log input box
+                const adminInputHtml = state.isAdmin ? `
+                    <div class="flex items-center space-x-1.5 pt-1 border-t border-slate-800/80">
+                        <input type="text" id="drink-input-${idx}" value="${escapeHTML(currentLog)}" placeholder="Log drinks (e.g. 4x Pints, 2x Shots)..." class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500">
+                        <button onclick="saveDrinkLog(${idx})" class="bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold px-2.5 py-1.5 rounded-lg text-xs transition shrink-0 shadow">
+                            Save
                         </button>
                     </div>
+                ` : '';
+
+                itemEl.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-3 overflow-hidden pr-2">
+                            <div class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${isCompleted ? 'bg-emerald-900 text-emerald-200' : isActive ? 'bg-red-700 text-amber-300' : 'bg-slate-800 text-slate-400'}">
+                                ${isCompleted ? '✓' : pub.id}
+                            </div>
+                            <div class="truncate">
+                                <h4 class="text-xs font-bold text-white truncate flex items-center space-x-1.5">
+                                    <span>${pub.name}</span>
+                                    ${isActive ? '<span class="bg-red-900 text-red-200 text-[9px] px-1.5 py-0.5 rounded uppercase">Current</span>' : ''}
+                                </h4>
+                                <p class="text-[10px] text-slate-400 truncate">${pub.address}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-2 shrink-0">
+                            <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pub.name + ' ' + pub.address)}" target="_blank" class="p-2 bg-slate-800 hover:bg-slate-700 text-blue-400 rounded-lg text-xs" title="Directions">
+                                <i class="fa-solid fa-diamond-turn-right"></i>
+                            </a>
+                            <button onclick="togglePub(${idx})" class="w-8 h-8 rounded-lg flex items-center justify-center border transition ${isCompleted ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-slate-800 border-slate-700 text-slate-500 hover:text-white'}">
+                                <i class="fa-solid fa-check text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                    ${drinkDisplayHtml}
+                    ${adminInputHtml}
                 `;
                 listContainer.appendChild(itemEl);
             });
         }
+
+        // Helper to prevent XSS in free-text drink logs
+        function escapeHTML(str) {
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        window.saveDrinkLog = async function(idx) {
+            if (!state.isAdmin) {
+                openAdminModal();
+                return;
+            }
+            const inputEl = document.getElementById(`drink-input-${idx}`);
+            if (inputEl) {
+                state.drinkLogs[idx] = inputEl.value.trim();
+                updateUI();
+                await saveStateToFirestore();
+                openModal('Drinks Logged! 🍻', `Updated drink tally for ${pubsData[idx].name}.`, 'fa-solid fa-beer-mug-empty text-amber-400');
+            }
+        };
 
         window.togglePub = async function(idx) {
             if (!state.isAdmin) {
@@ -551,11 +684,12 @@
                 openAdminModal();
                 return;
             }
-            if (confirm("Are you sure you want to reset all ticked pubs?")) {
-                state.completed = Array(12).fill(false);
-                updateUI(); // Immediate local render update
-                await saveStateToFirestore();
-            }
+            // Custom modal instead of native confirm()
+            state.completed = Array(12).fill(false);
+            state.drinkLogs = Array(12).fill('');
+            updateUI(); // Immediate local render update
+            await saveStateToFirestore();
+            openModal('Crawl Reset 🔄', 'All ticked stops and drink logs have been cleared.', 'fa-solid fa-rotate-left text-red-400');
         };
 
         // Firebase Sync
@@ -563,7 +697,11 @@
             try {
                 isSyncing = true;
                 const docRef = doc(db, 'artifacts', appId, 'public', docRefId);
-                await setDoc(docRef, { completed: state.completed, updatedAt: new Date().toISOString() }, { merge: true });
+                await setDoc(docRef, { 
+                    completed: state.completed, 
+                    drinkLogs: state.drinkLogs,
+                    updatedAt: new Date().toISOString() 
+                }, { merge: true });
             } catch (err) {
                 console.warn("Firestore write skipped/failed:", err);
             } finally {
@@ -586,8 +724,13 @@
                 onSnapshot(docRef, (docSnap) => {
                     if (docSnap.exists() && !isSyncing) {
                         const data = docSnap.data();
-                        if (data && Array.isArray(data.completed)) {
-                            state.completed = data.completed;
+                        if (data) {
+                            if (Array.isArray(data.completed)) {
+                                state.completed = data.completed;
+                            }
+                            if (Array.isArray(data.drinkLogs)) {
+                                state.drinkLogs = data.drinkLogs;
+                            }
                             updateUI();
                             document.getElementById('status-dot').className = 'w-2 h-2 rounded-full bg-emerald-500';
                             document.getElementById('status-text').innerText = 'Synced Live';
