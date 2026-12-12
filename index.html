@@ -132,7 +132,7 @@
                         <i class="fa-solid fa-shield-halved"></i>
                     </div>
                     <h3 class="text-lg font-bold text-white">Organizer Admin Mode</h3>
-                    <p class="text-xs text-slate-400 mt-1">Enter organizer passcode to unlock publishing ticks for the group.</p>
+                    <p class="text-xs text-slate-400 mt-1">Enter organizer passcode to unlock publishing ticks and drink logging for the group.</p>
                 </div>
                 <input type="password" id="admin-pass-input" placeholder="Enter passcode" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-white text-sm text-center focus:outline-none focus:border-emerald-500">
                 <div class="grid grid-cols-2 gap-2">
@@ -146,7 +146,7 @@
         <section id="admin-banner" class="hidden bg-emerald-950/40 border border-emerald-500/40 rounded-xl p-3 flex items-center justify-between shadow-lg">
             <div class="flex items-center space-x-2">
                 <i class="fa-solid fa-lock-open text-emerald-400"></i>
-                <span class="text-xs font-bold text-emerald-200">Admin Mode Active (You control ticks)</span>
+                <span class="text-xs font-bold text-emerald-200">Admin Mode Active (Ticks & Drink Logs Unlocked)</span>
             </div>
             <button onclick="disableAdminMode()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-lg border border-slate-700">Lock</button>
         </section>
@@ -186,7 +186,7 @@
             </div>
             
             <div id="non-admin-warning" class="text-center mt-2 hidden">
-                <span class="text-[10px] text-slate-400 italic">🔒 Only the organizer can tick off pubs. Use Admin Mode below to unlock.</span>
+                <span class="text-[10px] text-slate-400 italic">🔒 Only the organizer can tick off pubs & log drinks. Use Admin Mode below to unlock.</span>
             </div>
         </section>
 
@@ -240,12 +240,12 @@
             </div>
         </section>
 
-        <!-- Full Pub Crawl Itinerary Checklist -->
+        <!-- Full Pub Crawl Itinerary Checklist & Drinks Log -->
         <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
             <div class="flex items-center justify-between">
                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center space-x-1.5">
                     <i class="fa-solid fa-list-check text-red-500"></i>
-                    <span>Itinerary (12 Stops)</span>
+                    <span>Itinerary & Drinks Log (12 Stops)</span>
                 </h3>
                 <div class="flex items-center space-x-2">
                     <button onclick="resetCrawlData()" class="text-[11px] text-slate-400 hover:text-red-400 transition">
@@ -385,7 +385,7 @@
                 state.isAdmin = true;
                 closeAdminModal();
                 updateUI();
-                openModal('Admin Unlocked', 'Organizer mode activated. You now have full control over publishing ticks for the group!', 'fa-solid fa-shield-halved text-emerald-400');
+                openModal('Admin Unlocked', 'Organizer mode activated. You can now tick off pubs and log drinks under every venue!', 'fa-solid fa-shield-halved text-emerald-400');
             } else {
                 openModal('Access Denied', 'Incorrect passcode. Try again.', 'fa-solid fa-triangle-exclamation text-red-500');
             }
@@ -527,34 +527,25 @@
 
         // Zero-signup Cloud Sync via JSONBlob (Updates automatically on refresh & every 8s)
         const CLOUD_SYNC_URL = 'https://jsonblob.com/api/jsonBlob/019b12c4-8f3a-7b21-9c44-chatham12pubs';
-        let activeCloudEndpoint = localStorage.getItem('carnage_cloud_url') || CLOUD_SYNC_URL;
+        // Zero-signup Live Broadcast Sync via ntfy.sh (100% CORS-open on iOS Safari)
+        const NTFY_TOPIC = 'chatham-12pubs-carnage-med250387-live';
+        const NTFY_URL = `https://ntfy.sh/${NTFY_TOPIC}`;
 
         async function pushToCloud() {
             try {
-                const payload = {
+                const payload = JSON.stringify({
                     completed: state.completed,
                     drinkLogs: state.drinkLogs,
                     updatedAt: Date.now()
-                };
-                const res = await fetch(activeCloudEndpoint, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                    body: JSON.stringify(payload)
                 });
-                if (!res.ok && res.status === 404) {
-                    const createRes = await fetch('https://jsonblob.com/api/jsonBlob', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                        body: JSON.stringify(payload)
-                    });
-                    const loc = createRes.headers.get('Location');
-                    if (loc) {
-                        activeCloudEndpoint = loc.startsWith('http') ? loc : `https://jsonblob.com${loc}`;
-                        localStorage.setItem('carnage_cloud_url', activeCloudEndpoint);
-                    }
+                const res = await fetch(NTFY_URL, {
+                    method: 'POST',
+                    body: payload
+                });
+                if (res.ok) {
+                    document.getElementById('status-dot').className = 'w-2 h-2 rounded-full bg-emerald-500';
+                    document.getElementById('status-text').innerText = 'Live Synced';
                 }
-                document.getElementById('status-dot').className = 'w-2 h-2 rounded-full bg-emerald-500';
-                document.getElementById('status-text').innerText = 'Cloud Synced';
             } catch (e) {
                 console.warn("Cloud push fallback:", e);
             }
@@ -563,22 +554,31 @@
         async function pullFromCloud() {
             if (isSyncing) return;
             try {
-                const res = await fetch(activeCloudEndpoint, {
-                    headers: { 'Accept': 'application/json' },
+                const res = await fetch(`${NTFY_URL}/json?poll=1&since=24h`, {
                     cache: 'no-store'
                 });
                 if (res.ok) {
-                    const data = await res.json();
-                    if (data && Array.isArray(data.completed) && data.completed.length === 12) {
-                        const changed = JSON.stringify(state.completed) !== JSON.stringify(data.completed) ||
-                                        JSON.stringify(state.drinkLogs) !== JSON.stringify(data.drinkLogs);
-                        if (changed) {
-                            state.completed = data.completed;
-                            if (Array.isArray(data.drinkLogs)) state.drinkLogs = data.drinkLogs;
-                            updateUI();
-                        }
-                        document.getElementById('status-dot').className = 'w-2 h-2 rounded-full bg-emerald-500';
-                        document.getElementById('status-text').innerText = 'Live Cloud';
+                    const text = await res.text();
+                    const lines = text.trim().split('\n').filter(Boolean);
+                    for (let i = lines.length - 1; i >= 0; i--) {
+                        try {
+                            const msg = JSON.parse(lines[i]);
+                            if (msg && msg.event === 'message' && msg.message) {
+                                const data = JSON.parse(msg.message);
+                                if (data && Array.isArray(data.completed) && data.completed.length === 12) {
+                                    const changed = JSON.stringify(state.completed) !== JSON.stringify(data.completed) ||
+                                                    JSON.stringify(state.drinkLogs) !== JSON.stringify(data.drinkLogs);
+                                    if (changed) {
+                                        state.completed = data.completed;
+                                        if (Array.isArray(data.drinkLogs)) state.drinkLogs = data.drinkLogs;
+                                        updateUI();
+                                    }
+                                    document.getElementById('status-dot').className = 'w-2 h-2 rounded-full bg-emerald-500';
+                                    document.getElementById('status-text').innerText = 'Live Synced';
+                                    break;
+                                }
+                            }
+                        } catch (innerErr) {}
                     }
                 }
             } catch (e) {
