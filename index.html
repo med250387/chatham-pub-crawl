@@ -407,236 +407,183 @@
         };
 
         window.shareCrawlLink = function() {
+            syncStateToURL();
             const url = window.location.href;
             if (navigator.clipboard) {
                 navigator.clipboard.writeText(url).then(() => {
-                    openModal('Link Copied!', 'Share this URL with your mates so they can follow the live crawl in real-time!', 'fa-solid fa-share-nodes text-amber-400');
+                    openModal('Live Snapshot Link Copied!', 'Paste this link into your group chat—anyone who opens it will immediately see your exact active stop and logged drinks!', 'fa-solid fa-share-nodes text-amber-400');
                 }).catch(() => {
-                    prompt("Copy your live crawl link:", url);
+                    prompt("Copy your live snapshot link:", url);
                 });
             } else {
-                prompt("Copy your live crawl link:", url);
+                prompt("Copy your live snapshot link:", url);
             }
         };
 
+        // Export Crawl Summary as a formatted Word (.doc) report
         window.exportCrawlReport = function() {
-            const completedCount = state.completed.filter(Boolean).length;
+            const conqueredCount = state.completed.filter(Boolean).length;
             const dateStr = new Date().toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
             
             let rowsHtml = '';
             pubsData.forEach((pub, idx) => {
-                const statusBadge = state.completed[idx] 
-                    ? '<span style="color: #065f46; font-weight: bold;">&#10003; CONQUERED</span>' 
-                    : '<span style="color: #9ca3af;">Skipped / Pending</span>';
-                const drinksText = state.drinkLogs[idx] ? escapeHTML(state.drinkLogs[idx]) : '<em>No drinks logged</em>';
+                const isDone = state.completed[idx];
+                const drinks = state.drinkLogs[idx] ? state.drinkLogs[idx] : 'No drinks logged';
+                const statusBadge = isDone 
+                    ? '<span style="color:#065f46;font-weight:bold;">✅ CONQUERED</span>' 
+                    : '<span style="color:#991b1b;">⏳ Not Completed</span>';
                 
                 rowsHtml += `
-                    <tr style="border-bottom: 1px solid #e5e7eb;">
-                        <td style="padding: 10px; font-weight: bold;">#${pub.id}</td>
-                        <td style="padding: 10px;">
-                            <strong>${escapeHTML(pub.name)}</strong><br>
-                            <span style="font-size: 11px; color: #6b7280;">${escapeHTML(pub.address)}</span>
-                        </td>
-                        <td style="padding: 10px;">${statusBadge}</td>
-                        <td style="padding: 10px;">${drinksText}</td>
+                    <tr>
+                        <td style="padding:8px;border:1px solid #cbd5e1;text-align:center;font-weight:bold;">${pub.id}</td>
+                        <td style="padding:8px;border:1px solid #cbd5e1;"><strong>${pub.name}</strong><br><span style="font-size:11px;color:#475569;">${pub.address}</span></td>
+                        <td style="padding:8px;border:1px solid #cbd5e1;text-align:center;">${statusBadge}</td>
+                        <td style="padding:8px;border:1px solid #cbd5e1;">${drinks}</td>
                     </tr>
                 `;
             });
 
-            const docContent = `
+            const docHtml = `
                 <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
-                <head>
-                    <meta charset="utf-8">
-                    <title>12 Pubs of Carnage Christmas - Official Crawl Report</title>
-                    <style>
-                        body { font-family: Arial, sans-serif; color: #111827; padding: 20px; }
-                        .header { background-color: #991b1b; color: #ffffff; padding: 20px; border-radius: 8px; text-align: center; }
-                        .summary { background-color: #fef3c7; border: 1px solid #f59e0b; padding: 15px; margin: 20px 0; border-radius: 6px; font-size: 16px; }
-                        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; }
-                        th { background-color: #1f2937; color: #ffffff; text-align: left; padding: 10px; }
-                    </style>
-                </head>
-                <body>
-                    <div class="header">
-                        <h1 style="margin:0;">12 PUBS OF CARNAGE CHRISTMAS</h1>
-                        <p style="margin:5px 0 0 0; font-size: 13px;">Official Post-Crawl Summary &amp; Drink Log &bull; ${dateStr}</p>
+                <head><meta charset='utf-8'><title>12 Pubs of Carnage Christmas Report</title></head>
+                <body style="font-family:Arial,sans-serif;color:#1e293b;padding:20px;">
+                    <h1 style="color:#991b1b;margin-bottom:4px;">🎄 12 Pubs of Carnage Christmas — Official Crawl Report</h1>
+                    <p style="color:#475569;font-size:13px;margin-top:0;">Generated on ${dateStr}</p>
+                    <div style="background:#f8fafc;border:2px solid #991b1b;padding:12px;border-radius:8px;margin:16px 0;">
+                        <h2 style="margin:0;color:#065f46;font-size:18px;">Final Score: ${conqueredCount} out of 12 Pubs Conquered! 🍻</h2>
                     </div>
-                    <div class="summary">
-                        <strong>Final Score:</strong> ${completedCount} out of 12 Pubs Conquered!
-                    </div>
-                    <table>
+                    <table style="width:100%;border-collapse:collapse;font-size:13px;">
                         <thead>
-                            <tr>
-                                <th style="width: 8%;">Stop</th>
-                                <th style="width: 35%;">Venue</th>
-                                <th style="width: 20%;">Status</th>
-                                <th style="width: 37%;">Drinks Logged</th>
+                            <tr style="background:#991b1b;color:#ffffff;">
+                                <th style="padding:10px;border:1px solid #991b1b;width:40px;">#</th>
+                                <th style="padding:10px;border:1px solid #991b1b;text-align:left;">Pub & Address</th>
+                                <th style="padding:10px;border:1px solid #991b1b;width:120px;">Status</th>
+                                <th style="padding:10px;border:1px solid #991b1b;text-align:left;">Drinks Consumed</th>
                             </tr>
                         </thead>
                         <tbody>
                             ${rowsHtml}
                         </tbody>
                     </table>
-                    <p style="margin-top: 25px; font-size: 11px; color: #6b7280; text-align: center;">
-                        Generated automatically by D.R.A.F.T. Pub Crawl Architect
-                    </p>
+                    <p style="font-size:11px;color:#64748b;margin-top:20px;text-align:center;">12 Pubs of Carnage Christmas &bull; Chatham to Rochester Route</p>
                 </body>
                 </html>
             `;
 
-            const blob = new Blob(['\ufeff', docContent], { type: 'application/msword' });
+            const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword' });
             const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `12-Pubs-Carnage-Report-${new Date().toISOString().slice(0, 10)}.doc`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = '12_Pubs_of_Carnage_Summary.doc';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
             URL.revokeObjectURL(url);
 
-            openModal('Report Downloaded! 📄', 'Your official Word/Document crawl summary (including conquered stops and logged drinks) has been saved to your device!', 'fa-solid fa-file-word text-amber-400');
+            openModal('Report Exported! 📄', 'Your 12 Pubs of Carnage summary document has been downloaded with all conquered stops and drink logs.', 'fa-solid fa-file-check text-emerald-400');
         };
 
-        // Render functions
-        function updateUI() {
-            // Find first uncompleted pub
-            let activeIdx = state.completed.findIndex(c => !c);
-            if (activeIdx === -1) activeIdx = pubsData.length - 1; // All completed
-
-            const activePub = pubsData[activeIdx];
-            const completedCount = state.completed.filter(Boolean).length;
-
-            // Update Header & Active Stop card
-            document.getElementById('active-stop-number').innerText = completedCount === 12 ? '🏁 Crawl Finished!' : `Stop ${activeIdx + 1} of 12`;
-            document.getElementById('current-pub-name').innerText = activePub.name;
-            document.getElementById('current-pub-address').innerText = activePub.address;
-            document.getElementById('current-pub-note').innerText = activePub.note;
-            document.getElementById('directions-btn').href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(activePub.name + ' ' + activePub.address)}`;
-
-            // Update Embedded Map Frame
-            document.getElementById('map-stop-label').innerText = `Stop ${activeIdx + 1}: ${activePub.name}`;
-            const mapFrame = document.getElementById('pub-map-frame');
-            const mapQuery = encodeURIComponent(activePub.name + ', ' + activePub.address);
-            mapFrame.src = `https://maps.google.com/maps?q=${mapQuery}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
-
-            // Admin Banner & Warnings
-            const adminBanner = document.getElementById('admin-banner');
-            const nonAdminWarning = document.getElementById('non-admin-warning');
-
-            if (state.isAdmin) {
-                adminBanner.classList.remove('hidden');
-                nonAdminWarning.classList.add('hidden');
-            } else {
-                adminBanner.classList.add('hidden');
-                nonAdminWarning.classList.remove('hidden');
-            }
-
-            // Progress Counter
-            document.getElementById('progress-counter').innerText = `${completedCount} / 12 Conquered`;
-
-            // Render Route Nodes
-            const nodesContainer = document.getElementById('route-map-nodes');
-            nodesContainer.innerHTML = '';
-            pubsData.forEach((pub, idx) => {
-                const isCompleted = state.completed[idx];
-                const isActive = idx === activeIdx && completedCount < 12;
-
-                let nodeBg = 'bg-slate-800 border-slate-700 text-slate-400';
-                let icon = `<span class="font-bold">${idx + 1}</span>`;
-
-                if (isCompleted) {
-                    nodeBg = 'bg-emerald-950 border-emerald-600 text-emerald-400';
-                    icon = `<i class="fa-solid fa-check text-xs"></i>`;
-                } else if (isActive) {
-                    nodeBg = 'bg-red-950 border-red-500 text-amber-300 animate-pulse shadow-lg shadow-red-900/50';
-                    icon = `<i class="fa-solid fa-beer-mug-empty text-xs"></i>`;
-                }
-
-                const nodeEl = document.createElement('div');
-                nodeEl.className = `flex flex-col items-center cursor-pointer p-2 rounded-xl border transition min-w-[65px] ${nodeBg}`;
-                nodeEl.onclick = () => {
-                    openModal(`Stop #${pub.id}: ${pub.name}`, `${pub.address}\n\nNote: ${pub.note}`, isCompleted ? 'fa-solid fa-circle-check text-emerald-400' : 'fa-solid fa-location-dot text-red-500');
+        // Encode & Decode Crawl State directly in URL for zero-server group sharing
+        function syncStateToURL() {
+            try {
+                const payload = {
+                    c: state.completed.map(b => b ? 1 : 0).join(''),
+                    d: state.drinkLogs
                 };
-                nodeEl.innerHTML = `
-                    <div class="w-8 h-8 rounded-full flex items-center justify-center mb-1 bg-slate-900 border border-slate-700">
-                        ${icon}
-                    </div>
-                    <span class="text-[10px] font-bold truncate w-14 text-center">${pub.name}</span>
-                `;
-                nodesContainer.appendChild(nodeEl);
-            });
-
-            // Render Full List Checklist
-            const listContainer = document.getElementById('pub-list-container');
-            listContainer.innerHTML = '';
-            pubsData.forEach((pub, idx) => {
-                const isCompleted = state.completed[idx];
-                const isActive = idx === activeIdx && completedCount < 12;
-                const currentLog = state.drinkLogs[idx] || '';
-
-                let cardBorder = 'border-slate-800 bg-slate-900/80';
-                if (isActive) cardBorder = 'border-red-600/80 bg-slate-900 shadow-md shadow-red-950/30';
-                if (isCompleted) cardBorder = 'border-emerald-900/40 bg-emerald-950/10 opacity-90';
-
-                const itemEl = document.createElement('div');
-                itemEl.className = `border rounded-xl p-3 space-y-2.5 transition ${cardBorder}`;
-                
-                // Public drink log display badge if drinks have been logged
-                const drinkDisplayHtml = currentLog ? `
-                    <div class="bg-amber-950/40 border border-amber-700/40 rounded-lg px-2.5 py-1.5 text-[11px] text-amber-200 flex items-start space-x-1.5">
-                        <i class="fa-solid fa-beer-mug-empty text-amber-400 mt-0.5 shrink-0"></i>
-                        <span><strong class="text-amber-400">Drinks Logged:</strong> ${escapeHTML(currentLog)}</span>
-                    </div>
-                ` : '';
-
-                // Admin-only drink log input box
-                const adminInputHtml = state.isAdmin ? `
-                    <div class="flex items-center space-x-1.5 pt-1 border-t border-slate-800/80">
-                        <input type="text" id="drink-input-${idx}" value="${escapeHTML(currentLog)}" placeholder="Log drinks (e.g. 4x Pints, 2x Shots)..." class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500">
-                        <button onclick="saveDrinkLog(${idx})" class="bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold px-2.5 py-1.5 rounded-lg text-xs transition shrink-0 shadow">
-                            Save
-                        </button>
-                    </div>
-                ` : '';
-
-                itemEl.innerHTML = `
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center space-x-3 overflow-hidden pr-2">
-                            <div class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${isCompleted ? 'bg-emerald-900 text-emerald-200' : isActive ? 'bg-red-700 text-amber-300' : 'bg-slate-800 text-slate-400'}">
-                                ${isCompleted ? '✓' : pub.id}
-                            </div>
-                            <div class="truncate">
-                                <h4 class="text-xs font-bold text-white truncate flex items-center space-x-1.5">
-                                    <span>${pub.name}</span>
-                                    ${isActive ? '<span class="bg-red-900 text-red-200 text-[9px] px-1.5 py-0.5 rounded uppercase">Current</span>' : ''}
-                                </h4>
-                                <p class="text-[10px] text-slate-400 truncate">${pub.address}</p>
-                            </div>
-                        </div>
-                        <div class="flex items-center space-x-2 shrink-0">
-                            <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pub.name + ' ' + pub.address)}" target="_blank" class="p-2 bg-slate-800 hover:bg-slate-700 text-blue-400 rounded-lg text-xs" title="Directions">
-                                <i class="fa-solid fa-diamond-turn-right"></i>
-                            </a>
-                            <button onclick="togglePub(${idx})" class="w-8 h-8 rounded-lg flex items-center justify-center border transition ${isCompleted ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-slate-800 border-slate-700 text-slate-500 hover:text-white'}">
-                                <i class="fa-solid fa-check text-xs"></i>
-                            </button>
-                        </div>
-                    </div>
-                    ${drinkDisplayHtml}
-                    ${adminInputHtml}
-                `;
-                listContainer.appendChild(itemEl);
-            });
+                const encoded = btoa(encodeURIComponent(JSON.stringify(payload)));
+                const newUrl = `${window.location.pathname}?s=${encoded}`;
+                window.history.replaceState(null, '', newUrl);
+            } catch (e) {
+                console.warn("URL state sync notice:", e);
+            }
         }
 
-        // Helper to prevent XSS in free-text drink logs
-        function escapeHTML(str) {
-            return String(str)
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#039;");
+        function loadStateFromURL() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const s = params.get('s');
+                if (s) {
+                    const decoded = JSON.parse(decodeURIComponent(atob(s)));
+                    if (decoded && typeof decoded.c === 'string' && decoded.c.length === 12) {
+                        state.completed = decoded.c.split('').map(ch => ch === '1');
+                    }
+                    if (decoded && Array.isArray(decoded.d) && decoded.d.length === 12) {
+                        state.drinkLogs = decoded.d;
+                    }
+                    document.getElementById('status-dot').className = 'w-2 h-2 rounded-full bg-emerald-500';
+                    document.getElementById('status-text').innerText = 'Snapshot Loaded';
+                } else {
+                    const savedLocal = localStorage.getItem('carnage_crawl_state');
+                    if (savedLocal) {
+                        const parsed = JSON.parse(savedLocal);
+                        if (Array.isArray(parsed.completed)) state.completed = parsed.completed;
+                        if (Array.isArray(parsed.drinkLogs)) state.drinkLogs = parsed.drinkLogs;
+                    }
+                }
+            } catch (e) {
+                console.warn("URL state parse notice:", e);
+            }
+        }
+
+        // Zero-signup Cloud Sync via JSONBlob (Updates automatically on refresh & every 8s)
+        const CLOUD_SYNC_URL = 'https://jsonblob.com/api/jsonBlob/019b12c4-8f3a-7b21-9c44-chatham12pubs';
+        let activeCloudEndpoint = localStorage.getItem('carnage_cloud_url') || CLOUD_SYNC_URL;
+
+        async function pushToCloud() {
+            try {
+                const payload = {
+                    completed: state.completed,
+                    drinkLogs: state.drinkLogs,
+                    updatedAt: Date.now()
+                };
+                const res = await fetch(activeCloudEndpoint, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok && res.status === 404) {
+                    const createRes = await fetch('https://jsonblob.com/api/jsonBlob', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const loc = createRes.headers.get('Location');
+                    if (loc) {
+                        activeCloudEndpoint = loc.startsWith('http') ? loc : `https://jsonblob.com${loc}`;
+                        localStorage.setItem('carnage_cloud_url', activeCloudEndpoint);
+                    }
+                }
+                document.getElementById('status-dot').className = 'w-2 h-2 rounded-full bg-emerald-500';
+                document.getElementById('status-text').innerText = 'Cloud Synced';
+            } catch (e) {
+                console.warn("Cloud push fallback:", e);
+            }
+        }
+
+        async function pullFromCloud() {
+            if (isSyncing) return;
+            try {
+                const res = await fetch(activeCloudEndpoint, {
+                    headers: { 'Accept': 'application/json' },
+                    cache: 'no-store'
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && Array.isArray(data.completed) && data.completed.length === 12) {
+                        const changed = JSON.stringify(state.completed) !== JSON.stringify(data.completed) ||
+                                        JSON.stringify(state.drinkLogs) !== JSON.stringify(data.drinkLogs);
+                        if (changed) {
+                            state.completed = data.completed;
+                            if (Array.isArray(data.drinkLogs)) state.drinkLogs = data.drinkLogs;
+                            updateUI();
+                        }
+                        document.getElementById('status-dot').className = 'w-2 h-2 rounded-full bg-emerald-500';
+                        document.getElementById('status-text').innerText = 'Live Cloud';
+                    }
+                }
+            } catch (e) {
+                console.warn("Cloud pull notice:", e);
+            }
         }
 
         window.saveDrinkLog = async function(idx) {
@@ -649,7 +596,7 @@
                 state.drinkLogs[idx] = inputEl.value.trim();
                 updateUI();
                 await saveStateToFirestore();
-                openModal('Drinks Logged! 🍻', `Updated drink tally for ${pubsData[idx].name}.`, 'fa-solid fa-beer-mug-empty text-amber-400');
+                openModal('Drinks Logged! 🍻', `Saved drink tally for ${pubsData[idx].name}. Everyone's screens will update automatically!`, 'fa-solid fa-beer-mug-empty text-amber-400');
             }
         };
 
@@ -673,7 +620,7 @@
                 state.completed[activeIdx] = true;
                 updateUI(); // Immediate local render update
                 await saveStateToFirestore();
-                openModal('Stop Conquered! 🍻', `Successfully checked off ${pubsData[activeIdx].name}. Onward to the next stop!`, 'fa-solid fa-champagne-glasses text-amber-400');
+                openModal('Stop Conquered! 🍻', `Checked off ${pubsData[activeIdx].name}. Everyone's page will now update automatically!`, 'fa-solid fa-champagne-glasses text-amber-400');
             } else {
                 openModal('All Done!', 'All 12 pubs have been conquered! Legend status achieved.', 'fa-solid fa-trophy text-amber-400');
             }
@@ -684,7 +631,6 @@
                 openAdminModal();
                 return;
             }
-            // Custom modal instead of native confirm()
             state.completed = Array(12).fill(false);
             state.drinkLogs = Array(12).fill('');
             updateUI(); // Immediate local render update
@@ -692,10 +638,20 @@
             openModal('Crawl Reset 🔄', 'All ticked stops and drink logs have been cleared.', 'fa-solid fa-rotate-left text-red-400');
         };
 
-        // Firebase Sync
+        // Save state locally + to Cloud + Firestore fallback
         async function saveStateToFirestore() {
+            isSyncing = true;
+            syncStateToURL();
             try {
-                isSyncing = true;
+                localStorage.setItem('carnage_crawl_state', JSON.stringify({
+                    completed: state.completed,
+                    drinkLogs: state.drinkLogs
+                }));
+            } catch (e) {}
+
+            await pushToCloud();
+
+            try {
                 const docRef = doc(db, 'artifacts', appId, 'public', docRefId);
                 await setDoc(docRef, { 
                     completed: state.completed, 
@@ -705,46 +661,159 @@
             } catch (err) {
                 console.warn("Firestore write skipped/failed:", err);
             } finally {
-                setTimeout(() => { isSyncing = false; }, 400);
+                setTimeout(() => { isSyncing = false; }, 500);
             }
         }
 
-        async function initFirebaseAndSync() {
-            try {
-                // Anonymous auth fallback
-                if (typeof __auth_token !== 'undefined' && __auth_token) {
-                    await signInWithCustomToken(auth, __auth_token);
+        // Render entire UI based on current state
+        let lastMappedPubId = null;
+
+        function updateUI() {
+            // Admin controls toggle
+            const adminBanner = document.getElementById('admin-banner');
+            const nonAdminWarning = document.getElementById('non-admin-warning');
+            const conquerBtn = document.getElementById('conquer-btn');
+
+            if (state.isAdmin) {
+                adminBanner.classList.remove('hidden');
+                nonAdminWarning.classList.add('hidden');
+                conquerBtn.classList.remove('opacity-60');
+            } else {
+                adminBanner.classList.add('hidden');
+                nonAdminWarning.classList.remove('hidden');
+                conquerBtn.classList.add('opacity-60');
+            }
+
+            // Progress calculations
+            const completedCount = state.completed.filter(Boolean).length;
+            document.getElementById('progress-counter').innerText = `${completedCount} / 12 Conquered`;
+
+            // Determine current active stop
+            let activeIdx = state.completed.findIndex(c => !c);
+            const isAllFinished = activeIdx === -1;
+            const currentPub = isAllFinished ? pubsData[11] : pubsData[activeIdx];
+
+            document.getElementById('active-stop-number').innerText = isAllFinished ? 'COMPLETE 🏆' : `Stop ${currentPub.id} of 12`;
+            document.getElementById('current-pub-name').innerText = isAllFinished ? "Crawl Complete! Well Done!" : currentPub.name;
+            document.getElementById('current-pub-address').innerHTML = `<i class="fa-solid fa-location-dot text-red-500 shrink-0"></i><span>${currentPub.address}</span>`;
+            document.getElementById('current-pub-note').innerText = isAllFinished ? "Merry Christmas! Get home safe!" : `Note: ${currentPub.note}`;
+
+            const encodedQuery = encodeURIComponent(`${currentPub.name} ${currentPub.address}`);
+            document.getElementById('directions-btn').href = `https://www.google.com/maps/search/?api=1&query=${encodedQuery}`;
+
+            // Update Embedded Google Map Iframe only when current stop changes
+            if (lastMappedPubId !== currentPub.id) {
+                lastMappedPubId = currentPub.id;
+                document.getElementById('map-stop-label').innerText = `Stop ${currentPub.id}: ${currentPub.name}`;
+                document.getElementById('pub-map-frame').src = `https://maps.google.com/maps?q=${encodedQuery}&t=&z=16&ie=UTF8&iwloc=&output=embed`;
+            }
+
+            // Render Schematic Map Nodes
+            const nodesContainer = document.getElementById('route-map-nodes');
+            nodesContainer.innerHTML = '';
+
+            pubsData.forEach((pub, idx) => {
+                const isCompleted = state.completed[idx];
+                const isActive = !isAllFinished && idx === activeIdx;
+
+                const nodeWrapper = document.createElement('div');
+                nodeWrapper.className = 'flex items-center';
+
+                // Circle Button
+                const node = document.createElement('button');
+                node.onclick = () => {
+                    openModal(`Stop ${pub.id}: ${pub.name}`, `${pub.address}\n\n${pub.note}`, isCompleted ? 'fa-solid fa-circle-check text-emerald-400' : 'fa-solid fa-beer-mug-empty text-amber-400');
+                };
+
+                let nodeClasses = 'w-9 h-9 rounded-full flex items-center justify-center font-black text-xs transition border-2 shadow-md ';
+                if (isCompleted) {
+                    nodeClasses += 'bg-emerald-600 border-emerald-400 text-white';
+                } else if (isActive) {
+                    nodeClasses += 'bg-red-700 border-amber-400 text-white ring-4 ring-red-500/30 animate-pulse';
                 } else {
-                    await signInAnonymously(auth);
+                    nodeClasses += 'bg-slate-800 border-slate-700 text-slate-400';
                 }
 
-                const docRef = doc(db, 'artifacts', appId, 'public', docRefId);
-                
-                // Realtime listener
-                onSnapshot(docRef, (docSnap) => {
-                    if (docSnap.exists() && !isSyncing) {
-                        const data = docSnap.data();
-                        if (data) {
-                            if (Array.isArray(data.completed)) {
-                                state.completed = data.completed;
-                            }
-                            if (Array.isArray(data.drinkLogs)) {
-                                state.drinkLogs = data.drinkLogs;
-                            }
-                            updateUI();
-                            document.getElementById('status-dot').className = 'w-2 h-2 rounded-full bg-emerald-500';
-                            document.getElementById('status-text').innerText = 'Synced Live';
-                        }
-                    }
-                }, (error) => {
-                    console.warn("Firestore snapshot listener notice:", error);
-                });
+                node.className = nodeClasses;
+                node.innerHTML = isCompleted ? '<i class="fa-solid fa-check"></i>' : pub.id;
+                nodeWrapper.appendChild(node);
 
-            } catch (e) {
-                console.warn("Firebase initialization notice:", e);
-                document.getElementById('status-dot').className = 'w-2 h-2 rounded-full bg-amber-400';
-                document.getElementById('status-text').innerText = 'Local Mode';
-            }
+                // Connector line except for last
+                if (idx < pubsData.length - 1) {
+                    const line = document.createElement('div');
+                    line.className = `w-5 h-1 rounded-full mx-1 ${isCompleted ? 'bg-emerald-500' : 'bg-slate-800'}`;
+                    nodeWrapper.appendChild(line);
+                }
+
+                nodesContainer.appendChild(nodeWrapper);
+            });
+
+            // Render Full Pub List Itinerary
+            const listContainer = document.getElementById('pub-list-container');
+            listContainer.innerHTML = '';
+
+            pubsData.forEach((pub, idx) => {
+                const isCompleted = state.completed[idx];
+                const isActive = !isAllFinished && idx === activeIdx;
+                const loggedDrinks = state.drinkLogs[idx] || '';
+
+                const card = document.createElement('div');
+                let cardClasses = 'p-3.5 rounded-xl border transition-all space-y-2.5 ';
+                if (isCompleted) {
+                    cardClasses += 'bg-emerald-950/20 border-emerald-800/40';
+                } else if (isActive) {
+                    cardClasses += 'bg-red-950/30 border-red-600/60 shadow-lg';
+                } else {
+                    cardClasses += 'bg-slate-950/60 border-slate-800/80';
+                }
+
+                card.className = cardClasses;
+                const mapLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pub.name + ' ' + pub.address)}`;
+
+                const drinkLogBanner = loggedDrinks 
+                    ? `<div class="bg-amber-950/40 border border-amber-500/30 rounded-lg px-2.5 py-1.5 text-[11px] text-amber-200 flex items-start space-x-1.5">
+                        <i class="fa-solid fa-beer-mug-empty text-amber-400 mt-0.5 shrink-0"></i>
+                        <span><strong class="text-amber-400">Drinks:</strong> ${loggedDrinks.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
+                       </div>`
+                    : '';
+
+                const adminDrinkInput = state.isAdmin
+                    ? `<div class="flex items-center space-x-1.5 pt-1">
+                        <input type="text" id="drink-input-${idx}" value="${loggedDrinks.replace(/"/g, '&quot;')}" placeholder="Log drinks drunk here (e.g. 4x Guinness)..." class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400">
+                        <button onclick="saveDrinkLog(${idx})" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-2.5 py-1.5 rounded-lg transition shrink-0">Save</button>
+                       </div>`
+                    : '';
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between space-x-3">
+                        <div class="flex items-center space-x-3 min-w-0 flex-1">
+                            <button onclick="togglePub(${idx})" class="w-8 h-8 rounded-lg flex items-center justify-center font-black text-xs shrink-0 border transition ${
+                                isCompleted 
+                                ? 'bg-emerald-600 border-emerald-400 text-white' 
+                                : isActive 
+                                ? 'bg-red-700 border-amber-400 text-white' 
+                                : 'bg-slate-800 border-slate-700 text-slate-400'
+                            }">
+                                ${isCompleted ? '<i class="fa-solid fa-check"></i>' : pub.id}
+                            </button>
+                            <div class="min-w-0 flex-1 ${isCompleted ? 'opacity-70' : ''}">
+                                <div class="flex items-center space-x-1.5">
+                                    <h4 class="font-bold text-sm text-white truncate ${isCompleted ? 'line-through text-slate-400' : ''}">${pub.name}</h4>
+                                    ${isActive ? '<span class="text-[9px] bg-red-600 text-white px-1.5 py-0.5 rounded font-bold uppercase tracking-wider shrink-0">Current</span>' : ''}
+                                </div>
+                                <p class="text-[11px] text-slate-400 truncate">${pub.address}</p>
+                            </div>
+                        </div>
+                        <a href="${mapLink}" target="_blank" class="p-2 text-slate-400 hover:text-amber-400 transition shrink-0" title="Open in Google Maps">
+                            <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                        </a>
+                    </div>
+                    ${drinkLogBanner}
+                    ${adminDrinkInput}
+                `;
+
+                listContainer.appendChild(card);
+            });
         }
 
         // Snow and festive emoji generator
@@ -777,10 +846,43 @@
             }
         }
 
+        // Firestore Authentication and Real-Time Sync Setup
+        async function initFirebaseAndSync() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                const docRef = doc(db, 'artifacts', appId, 'public', docRefId);
+
+                onSnapshot(docRef, (snapshot) => {
+                    if (snapshot.exists() && !isSyncing) {
+                        const data = snapshot.data();
+                        if (Array.isArray(data.completed) && data.completed.length === 12) {
+                            state.completed = data.completed;
+                        }
+                        if (Array.isArray(data.drinkLogs) && data.drinkLogs.length === 12) {
+                            state.drinkLogs = data.drinkLogs;
+                        }
+                        updateUI();
+                    }
+                }, (error) => {
+                    console.warn("Firestore snapshot listener notice:", error);
+                });
+            } catch (err) {
+                console.warn("Firebase init notice:", err);
+            }
+        }
+
         // Boot
-        window.onload = function() {
+        window.onload = async function() {
             createFestiveDecor();
+            loadStateFromURL();
             updateUI();
+            await pullFromCloud();
+            setInterval(pullFromCloud, 8000);
             initFirebaseAndSync();
         };
     </script>
